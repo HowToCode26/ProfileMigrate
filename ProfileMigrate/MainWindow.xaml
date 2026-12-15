@@ -1,0 +1,510 @@
+<Window x:Class="ProfileMigrate.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ProfileMigrate v1.0.0 — Windows Profile Backup &amp; Migration"
+        Height="820" Width="1100" MinHeight="640" MinWidth="920"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource BgPrimary}">
+
+    <Window.TaskbarItemInfo>
+        <TaskbarItemInfo x:Name="TaskbarProgress" ProgressState="None"/>
+    </Window.TaskbarItemInfo>
+
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*" MinHeight="320"/>
+            <RowDefinition Height="6"/>
+            <RowDefinition x:Name="LogRowDef" Height="185" MinHeight="82"/>
+        </Grid.RowDefinitions>
+
+        <!-- ================= TOP HEADER ================= -->
+        <Grid Grid.Row="0" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Orientation="Vertical">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="ProfileMigrate" FontSize="20" FontWeight="Bold" Foreground="White"/>
+                    <TextBlock x:Name="TxtVersionBadge" Text="v1.0.0" FontSize="12" FontWeight="SemiBold"
+                               Foreground="{StaticResource AccentBrush}" VerticalAlignment="Bottom" Margin="8,0,0,3"/>
+                    <Border x:Name="BadgeUsbFree" Background="{StaticResource BgElevated}" BorderBrush="{StaticResource BorderBrushDark}"
+                            BorderThickness="1" CornerRadius="4" Padding="8,2" Margin="12,0,0,0" VerticalAlignment="Center"
+                            ToolTip="Available free space on the drive where ProfileMigrate is located.">
+                        <TextBlock x:Name="TxtUsbFreeBadge" Text="USB Free: ..." FontSize="11.5" Foreground="{StaticResource TextSecondary}"/>
+                    </Border>
+                    <Button x:Name="BtnDiskHealth" Click="BtnDiskHealth_Click" Margin="8,0,0,0" Padding="8,2" VerticalAlignment="Center"
+                            Background="{StaticResource BgElevated}" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="1"
+                            Cursor="Hand" ToolTip="Checks SMART health, temperature, wear and errors of all internal PC drives. Click for detailed report.">
+                        <TextBlock x:Name="TxtDiskHealthBadge" Text="Disks: Checking..." FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TextSecondary}"/>
+                    </Button>
+                </StackPanel>
+                <TextBlock x:Name="TxtHeaderInfo" Text="Loading workstation info..." FontSize="12" Foreground="{StaticResource TextSecondary}" Margin="0,2,0,0"/>
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="Speed:" VerticalAlignment="Center" Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,0,6,0"/>
+                <ComboBox x:Name="CmbPerfMode" Width="118" Margin="0,0,8,0" SelectionChanged="CmbPerfMode_SelectionChanged"
+                          ToolTip="Auto adapts to CPU and USB/HDD. Use Eco on old HDDs or 4 GB RAM PCs.">
+                    <ComboBoxItem Content="Auto"/>
+                    <ComboBoxItem Content="Eco (HDD)"/>
+                    <ComboBoxItem Content="Fast (SSD)"/>
+                </ComboBox>
+                <Button x:Name="BtnCloseBrowsers" Content="Close User Apps" Style="{StaticResource SecondaryButton}"
+                        Click="BtnCloseBrowsers_Click" Margin="0,0,6,0"
+                        ToolTip="Gracefully closes browsers and Outlook for the selected user profile"/>
+                <Button x:Name="BtnCheckUpdates" Content="Updates" Style="{StaticResource SecondaryButton}"
+                        Click="BtnCheckUpdates_Click" Margin="0,0,6,0"
+                        ToolTip="Checks GitHub Releases for a newer version of ProfileMigrate and verifies its SHA-256 checksum before updating."/>
+                <Button x:Name="BtnRefreshAll" Content="Refresh" Style="{StaticResource SecondaryButton}"
+                        Click="BtnRefreshAll_Click"
+                        ToolTip="Rescans local Windows user profiles, disk SMART health, USB backups and offline installers."/>
+            </StackPanel>
+        </Grid>
+
+        <!-- ================= MAIN TABS ================= -->
+        <TabControl x:Name="MainTabs" Grid.Row="1">
+
+            <!-- ================= TAB 1: BACKUP ================= -->
+            <TabItem Header="1. Backup (Export)">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,10,6,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.15*"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="1*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Left Column -->
+                        <StackPanel Grid.Column="0">
+                            <Border Style="{StaticResource CardBorder}">
+                                <StackPanel>
+                                    <TextBlock Text="SOURCE PROFILE &amp; DESTINATION" FontSize="11" FontWeight="Bold" Foreground="{StaticResource AccentBrush}" Margin="0,0,0,8"/>
+
+                                    <TextBlock Text="Source user profile:" Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,0,0,4"/>
+                                    <ComboBox x:Name="CmbSourceProfile" SelectionChanged="CmbSourceProfile_SelectionChanged" Margin="0,0,0,10"/>
+
+                                    <TextBlock Text="Backup destination (USB, external HDD, or \\server\Backups):" Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,0,0,4"/>
+                                    <Grid Margin="0,0,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ComboBox x:Name="CmbBackupDest" IsEditable="True" LostFocus="CmbBackupDest_LostFocus" SelectionChanged="CmbBackupDest_SelectionChanged"/>
+                                        <Button Grid.Column="1" Content="Browse..." Style="{StaticResource SecondaryButton}" Margin="6,0,0,0" Click="BtnBrowseBackupDest_Click"/>
+                                    </Grid>
+                                    <TextBlock x:Name="TxtDestSpaceInfo" Text="Free space: checking..." FontSize="12" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="TxtBitLockerWarn" Text="" FontSize="11.5" Foreground="{StaticResource WarningBrush}" Visibility="Collapsed" Margin="0,3,0,0" TextWrapping="Wrap"/>
+
+                                    <Grid Margin="0,10,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="10"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="Note (optional, added to folder name):" Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,0,0,4"/>
+                                            <TextBox x:Name="TxtBackupNote" ToolTip="Example: Director_NewLaptop"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="AppData bundle passphrase (min 12 chars, optional):" Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,0,0,4"/>
+                                            <PasswordBox x:Name="PwdBackupPassphrase" ToolTip="Encrypts AppData_Bundle.zip.enc (browsers, Office settings, Wi-Fi keys) with chunked AES-256-GCM. Note: user folders &amp; .pst archives remain unencrypted on disk."/>
+                                            <TextBlock Text="Confirm passphrase:" Foreground="{StaticResource TextSecondary}" FontSize="11.5" Margin="0,5,0,3"/>
+                                            <PasswordBox x:Name="PwdBackupPassphraseConfirm" ToolTip="Re-enter passphrase to prevent typos (passphrases are NOT stored anywhere and cannot be recovered)."/>
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource CardBorder}">
+                                <StackPanel>
+                                    <TextBlock Text="USER FOLDERS (USES REAL SHELL / ONEDRIVE PATHS)" FontSize="11" FontWeight="Bold" Foreground="{StaticResource AccentBrush}" Margin="0,0,0,8"/>
+                                    <UniformGrid Columns="3">
+                                        <CheckBox x:Name="ChkDesktop" Content="Desktop" IsChecked="True" ToolTip="Copies all files and shortcuts from the user's real Desktop folder (including OneDrive-redirected Desktop)."/>
+                                        <CheckBox x:Name="ChkDocuments" Content="Documents" IsChecked="True" ToolTip="Copies user Documents using the real Windows Shell Folder path."/>
+                                        <CheckBox x:Name="ChkDownloads" Content="Downloads" IsChecked="True" ToolTip="Copies everything inside the user's Downloads folder."/>
+                                        <CheckBox x:Name="ChkPictures" Content="Pictures" IsChecked="True" ToolTip="Copies user Pictures and Screenshots folders."/>
+                                        <CheckBox x:Name="ChkVideos" Content="Videos" IsChecked="False" ToolTip="Copies the Videos folder (unchecked by default because video archives can be very large)."/>
+                                        <CheckBox x:Name="ChkMusic" Content="Music" IsChecked="False" ToolTip="Copies the Music folder (unchecked by default)."/>
+                                    </UniformGrid>
+                                    <Border Background="{StaticResource BgElevated}" CornerRadius="6" Padding="10,7" Margin="0,10,0,0">
+                                        <StackPanel>
+                                            <CheckBox x:Name="ChkPublicDesktop" Content="Include Public Desktop user files (skips .lnk app shortcuts)" IsChecked="True" ToolTip="Captures files and shortcuts placed on the shared All-Users Desktop that standard profile backups often miss."/>
+                                            <CheckBox x:Name="ChkOneDriveLocal" Content="Include local OneDrive folder (if present)" IsChecked="True" ToolTip="Copies locally stored files from the user's OneDrive folder."/>
+                                            <CheckBox x:Name="ChkSkipCloudOneDrive" Content="Skip cloud-only OneDrive placeholders (Win10/11 safe)" IsChecked="True" Foreground="{StaticResource TextSecondary}" ToolTip="Skips Files On-Demand cloud stubs so Windows will not try to download gigabytes from the internet during backup."/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource CardBorder}">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,6">
+                                        <TextBlock Text="CUSTOM FOLDERS (DRAG &amp; DROP FOLDERS HERE)" FontSize="11" FontWeight="Bold" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center"/>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                            <Button x:Name="BtnScanOffProfile" Content="Scan Drives" Style="{StaticResource SecondaryButton}" Padding="9,3" Click="BtnScanOffProfile_Click" Margin="0,0,6,0" ToolTip="Scans C:\, D:\ and other fixed drives for non-system user folders stored outside C:\Users."/>
+                                            <Button Content="+ Add" Style="{StaticResource SecondaryButton}" Padding="9,3" Click="BtnAddCustomFolder_Click" Margin="0,0,6,0" ToolTip="Manually pick any extra folder to include in the backup."/>
+                                            <Button Content="Remove" Style="{StaticResource SecondaryButton}" Padding="9,3" Click="BtnRemoveCustomFolder_Click"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <ListBox x:Name="LstCustomFolders" Height="64" AllowDrop="True" Drop="LstCustomFolders_Drop" DragOver="LstCustomFolders_DragOver"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Right Column -->
+                        <StackPanel Grid.Column="2">
+                            <Border Style="{StaticResource CardBorder}">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,6">
+                                        <TextBlock Text="DETECTED BROWSERS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center"/>
+                                        <Button Content="Open Password Manager" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="11.5"
+                                                HorizontalAlignment="Right" Click="BtnOpenBrowserPasswords_Click"
+                                                ToolTip="Opens Chromium password manager to export passwords to CSV"/>
+                                    </Grid>
+                                    <ItemsControl x:Name="ItemsBrowsers">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <CheckBox Content="{Binding Summary}" IsChecked="{Binding IsSelected}"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock x:Name="TxtNoBrowsers" Text="No installed browsers detected in this profile."
+                                               Foreground="{StaticResource TextSecondary}" Visibility="Collapsed" Margin="0,4"/>
+                                    <Border Background="#2B2416" BorderBrush="#92400E" BorderThickness="1" CornerRadius="5" Padding="8,6" Margin="0,8,0,0">
+                                        <TextBlock TextWrapping="Wrap" FontSize="11.5" Foreground="#FDE68A"
+                                                   Text="Chromium passwords (Chrome/Edge/Opera/Brave) are tied to this PC's Windows key (DPAPI). Export CSV or enable sync before migrating. Firefox transfers passwords automatically."/>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource CardBorder}">
+                                <StackPanel>
+                                    <TextBlock Text="OFFICE, HABITS &amp; SYSTEM" FontSize="11" FontWeight="Bold" Foreground="{StaticResource AccentBrush}" Margin="0,0,0,6"/>
+                                    <CheckBox x:Name="ChkOfficeSettings" Content="Outlook signatures, templates, Word dictionary &amp; AutoCorrect" IsChecked="True" ToolTip="Saves Outlook email signatures, autocomplete cache, Word/Excel templates, custom ribbon (.officeUI), custom dictionary (CUSTOM.DIC) and AutoCorrect (.acl)."/>
+                                    <CheckBox x:Name="ChkOutlookPst" Content="Local Outlook mail archives (.pst, no duplicates)" IsChecked="True" ToolTip="Finds and copies local Outlook .pst archives without duplicating files already covered by Documents."/>
+                                    <CheckBox x:Name="ChkQuickAccess" Content="File Explorer Quick Access pins" IsChecked="True" ToolTip="Backs up pinned folders in File Explorer Quick Access."/>
+                                    <CheckBox x:Name="ChkExtras" Content="Sticky Notes, Favorites &amp; per-user Fonts" IsChecked="True" ToolTip="Saves Windows Sticky Notes database, Favorites links, and locally installed user fonts."/>
+                                    <CheckBox x:Name="ChkWallpaper" Content="Desktop wallpaper" IsChecked="True" ToolTip="Saves current wallpaper image along with fit/tile style and desktop background color."/>
+
+                                    <CheckBox x:Name="ChkDesktopLayout" Content="Desktop icons, Taskbar pins &amp; UI (theme, text scale, cursor, mouse)" IsChecked="True" ToolTip="Captures exact Desktop icon positions, icon size, grid snap, pinned Taskbar icons, light/dark theme, Explorer options, Windows text scale, cursor size and mouse settings."/>
+                                    <CheckBox x:Name="ChkWifi" Content="Saved Wi-Fi profiles (keys stored in plain text unless encrypted)" IsChecked="False" Foreground="#FCD34D" ToolTip="Exports saved Wi-Fi SSIDs and passwords via netsh. Set a bundle encryption passphrase above to keep keys encrypted."/>
+                                    <CheckBox x:Name="ChkReport" Content="PC Passport (CPU/RAM/IP/BitLocker), layouts, printers, extensions + report.html" IsChecked="True" ToolTip="Collects full PC Passport (Serial, CPU, RAM, static IP/DNS, Windows license, BitLocker), keyboard layouts, printers, network drives, installed apps and browser extensions into report.html."/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource CardBorder}">
+                                <StackPanel>
+                                    <CheckBox x:Name="ChkVerifyAfterBackup" Content="Verify SHA-256 checksums immediately after backup (recommended for USB)" IsChecked="False" Margin="0,0,0,8" ToolTip="Reads back every copied file on the destination drive after backup and checks its SHA-256 hash to guard against faulty USB flash drives or write-cache loss."/>
+                                    <TextBlock x:Name="TxtEstimateSummary" Text="Click 'Calculate Size' to inspect per-folder sizes and cache scan." FontSize="12.5" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Button x:Name="BtnEstimate" Content="Calculate Size" Style="{StaticResource SecondaryButton}"
+                                                Click="BtnEstimate_Click" Margin="0,0,8,0"/>
+                                        <Button x:Name="BtnStartBackup" Grid.Column="1" Content="Start Backup" Style="{StaticResource PrimaryButton}"
+                                                Click="BtnStartBackup_Click"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ================= TAB 2: RESTORE ================= -->
+            <TabItem Header="2. Restore (Import)">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,10,6,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.15*"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="1*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0">
+                            <Border Style="{StaticResource CardBorder}">
+                                <StackPanel>
+                                    <TextBlock Text="BACKUP SOURCE &amp; TARGET PROFILE" FontSize="11" FontWeight="Bold" Foreground="{StaticResource AccentBrush}" Margin="0,0,0,8"/>
+
+                                    <TextBlock Text="Select backup from USB or browse server/HDD:" Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,0,0,4"/>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ComboBox x:Name="CmbRestoreQuickPick" SelectionChanged="CmbRestoreQuickPick_SelectionChanged"/>
+                                        <Button Grid.Column="1" Content="Browse..." Style="{StaticResource SecondaryButton}" Margin="6,0,0,0" Click="BtnBrowseRestoreSource_Click"/>
+                                    </Grid>
+                                    <TextBox x:Name="TxtRestoreSource" IsReadOnly="True" FontSize="12" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,8"/>
+
+                                    <Border Background="{StaticResource BgElevated}" CornerRadius="6" Padding="10" Margin="0,0,0,10">
+                                        <StackPanel>
+                                            <TextBlock x:Name="TxtRestoreManifestInfo" Text="No backup selected. Pick from the dropdown above or click Browse..." TextWrapping="Wrap" Foreground="{StaticResource TextSecondary}"/>
+                                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                                <Button x:Name="BtnOpenRestoreReport" Content="Open PC Passport" Style="{StaticResource SecondaryButton}"
+                                                        Margin="0,0,8,0" IsEnabled="False" Click="BtnOpenRestoreReport_Click"/>
+                                                <Button x:Name="BtnVerifyRestoreBackup" Content="Verify SHA-256" Style="{StaticResource SecondaryButton}"
+                                                        IsEnabled="False" Click="BtnVerifyRestoreBackup_Click"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <StackPanel x:Name="PnlRestorePassphrase" Visibility="Collapsed" Margin="0,0,0,10">
+                                        <TextBlock Text="Encrypted bundle passphrase (required for AppData_Bundle.zip.enc):" Foreground="{StaticResource WarningBrush}" FontSize="12" Margin="0,0,0,4"/>
+                                        <PasswordBox x:Name="PwdRestorePassphrase"/>
+                                    </StackPanel>
+
+                                    <TextBlock Text="Target user profile on THIS PC (user must sign in once before restore):" Foreground="{StaticResource TextSecondary}" FontSize="12" Margin="0,0,0,4"/>
+                                    <ComboBox x:Name="CmbTargetProfile"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource CardBorder}">
+                                <StackPanel>
+                                    <TextBlock Text="FILE CONFLICT POLICY (APPLIES TO ALL FILES, BROWSERS &amp; OFFICE)" FontSize="11" FontWeight="Bold" Foreground="{StaticResource AccentBrush}" Margin="0,0,0,8"/>
+                                    <RadioButton x:Name="RadSkipExisting" Content="Safe mode: never overwrite existing files (protects current data)" IsChecked="True" ToolTip="Safest default: if a file already exists on the target PC, it is skipped untouched."/>
+                                    <RadioButton x:Name="RadOverwriteOlder" Content="Update mode: replace older files (originals backed up to _PM_Replaced\)" ToolTip="Replaces files that are older than the backup copy, archiving every original file to _PM_Replaced\ first for undo safety."/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2">
+                            <Border Style="{StaticResource CardBorder}">
+                                <StackPanel>
+                                    <TextBlock Text="ITEMS TO RESTORE (UNAVAILABLE ITEMS AUTO-DISABLED)" FontSize="11" FontWeight="Bold" Foreground="{StaticResource AccentBrush}" Margin="0,0,0,8"/>
+                                    <CheckBox x:Name="ChkRestFiles" Content="User folders (Desktop, Documents, Downloads, OneDrive...)" IsChecked="True" ToolTip="Restores backed-up user folders into the target profile's real Shell Folder paths."/>
+                                    <CheckBox x:Name="ChkRestPublicDesktop" Content="Public Desktop user files (skips .lnk app shortcuts)" IsChecked="True" ToolTip="Restores shared Public Desktop files and shortcuts captured from the old PC."/>
+                                    <CheckBox x:Name="ChkRestBrowsers" Content="Browsers (bookmarks, settings, Firefox profiles)" IsChecked="True" Checked="ChkRestBrowsers_Changed" Unchecked="ChkRestBrowsers_Changed" ToolTip="Restores browser bookmarks, preferences and safely merges Chromium Local State without breaking target encryption keys."/>
+
+                                    <CheckBox x:Name="ChkForceReplaceBrowsers" Content="Force replace browser bookmarks &amp; settings (originals saved to _PM_Replaced\)" IsChecked="False" Margin="22,0,0,4" FontSize="12" Foreground="#FCD34D" ToolTip="Recommended on a fresh PC: overwrites default empty bookmarks/settings and activates the old Chrome/Edge profile automatically."/>
+                                    <CheckBox x:Name="ChkRestOffice" Content="Outlook signatures, Office templates &amp; .pst archives" IsChecked="True"/>
+                                    <CheckBox x:Name="ChkRestQuickAccess" Content="File Explorer Quick Access pins" IsChecked="True"/>
+                                    <CheckBox x:Name="ChkRestExtras" Content="Sticky Notes, Favorites &amp; per-user Fonts" IsChecked="True"/>
+                                    <CheckBox x:Name="ChkRestWallpaper" Content="Desktop wallpaper (applied to target user hive)" IsChecked="True"/>
+
+                                    <CheckBox x:Name="ChkRestDesktopLayout" Content="Desktop icons (auto-disables Auto-Arrange), Taskbar &amp; UI preferences" IsChecked="True" ToolTip="Automatically turns off Desktop Auto-Arrange, positions all icons to match the old PC (scaling for different monitor sizes), restores icon size, Taskbar pins, theme, text scale and cursor."/>
+                                    <CheckBox x:Name="ChkRestFixShortcuts" Content="Auto-fix .lnk shortcut paths when username changes" IsChecked="True" ToolTip="Updates Desktop, Taskbar and Favorites .lnk shortcuts that still point to the old username folder (e.g. C:\Users\OldName -> C:\Users\NewName)."/>
+                                    <CheckBox x:Name="ChkRestWifi" Content="Wi-Fi profiles" IsChecked="True"/>
+                                    <CheckBox x:Name="ChkRestKeyboards" Content="Keyboard layouts (+Substitutes) &amp; language shortcut" IsChecked="True"/>
+                                    <CheckBox x:Name="ChkRestDrives" Content="Register mapped network drives in target user hive" IsChecked="True"/>
+                                    <CheckBox x:Name="ChkRestPrinters" Content="Add per-machine network printers &amp; set default printer" IsChecked="True"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource CardBorder}">
+                                <StackPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Button x:Name="BtnDryRunRestore" Content="Preview (Dry-Run)" Style="{StaticResource SecondaryButton}"
+                                                IsEnabled="False" Margin="0,0,8,0" Click="BtnDryRunRestore_Click"/>
+                                        <Button x:Name="BtnStartRestore" Grid.Column="1" Content="Restore Profile to This PC" Style="{StaticResource PrimaryButton}"
+                                                Height="38" IsEnabled="False" Click="BtnStartRestore_Click"/>
+                                    </Grid>
+                                    <TextBlock Text="Generates restore_report.html. Sign out and back in as target user so layouts, drives &amp; Quick Access take effect."
+                                               FontSize="11.5" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ================= TAB 3: SOFTWARE INSTALLER ================= -->
+            <TabItem Header="3. Software (Quick Install)">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,10,6,0">
+                    <StackPanel>
+                        <Border Style="{StaticResource CardBorder}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,10">
+                                    <StackPanel>
+                                        <TextBlock Text="SILENT SOFTWARE INSTALLER (OFFLINE FIRST -> WINGET -> WEB)" FontSize="11" FontWeight="Bold" Foreground="{StaticResource AccentBrush}"/>
+                                        <TextBlock Text="Loads a backup in Restore tab to automatically compare Old PC vs This PC and pre-select missing apps."
+                                                   FontSize="12" Foreground="{StaticResource TextSecondary}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <Button Content="Select All" Style="{StaticResource SecondaryButton}" Padding="9,4" Margin="0,0,6,0" Click="BtnAppsSelectAll_Click"/>
+                                        <Button Content="Recommended" Style="{StaticResource SecondaryButton}" Padding="9,4" Margin="0,0,6,0" Click="BtnAppsRecommended_Click"/>
+                                        <Button Content="Clear" Style="{StaticResource SecondaryButton}" Padding="9,4" Margin="0,0,10,0" Click="BtnAppsClear_Click"/>
+                                        <Button x:Name="BtnUpdateOfflineInstallers" Content="Update Offline Installers" Style="{StaticResource SecondaryButton}" Padding="9,4" Margin="0,0,6,0" Click="BtnUpdateOfflineInstallers_Click" ToolTip="Downloads fresh official 64-bit MSI installers (Chrome, 7-Zip, Zoom) into Installers\ on your USB drive for fast offline deployment."/>
+                                        <Button Content="Open Installers\" Style="{StaticResource SecondaryButton}" Padding="9,4" Margin="0,0,6,0" Click="BtnOpenInstallersFolder_Click" ToolTip="Opens the Installers\ folder on this drive to drop offline MSI/EXE installers manually."/>
+                                        <Button Content="Export apps.json" Style="{StaticResource SecondaryButton}" Padding="9,4" Click="BtnCreateAppsTemplate_Click"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <ItemsControl x:Name="ItemsApps">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{StaticResource BgElevated}" CornerRadius="6" Padding="12,8" Margin="0,0,0,6">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel>
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <CheckBox IsChecked="{Binding IsSelected}">
+                                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13.5"/>
+                                                            </CheckBox>
+                                                            <TextBlock Text="{Binding MatchNote}" FontSize="11.5" FontWeight="SemiBold"
+                                                                       Foreground="{StaticResource WarningBrush}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                                        </StackPanel>
+                                                        <TextBlock Margin="22,1,0,0" FontSize="12" Foreground="{StaticResource TextSecondary}">
+                                                            <Run Text="{Binding Description}"/>
+                                                            <Run Text="  |  "/>
+                                                            <Run Text="{Binding SourceTag, Mode=OneWay}" Foreground="#93C5FD"/>
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                    <TextBlock Grid.Column="1" Text="{Binding Status}" VerticalAlignment="Center"
+                                                               Style="{StaticResource StatusTextStyle}" Margin="12,0,0,0"/>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <Button x:Name="BtnInstallApps" Content="Install Selected Software" Style="{StaticResource PrimaryButton}"
+                                        HorizontalAlignment="Left" Padding="24,9" Margin="0,6,0,0" Click="BtnInstallApps_Click"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ================= TAB 4: USB DRIVE & ARCHIVE OFFLOAD ================= -->
+            <TabItem Header="4. USB &amp; Archive">
+                <Grid Margin="0,10,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Style="{StaticResource CardBorder}">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,6">
+                                <TextBlock x:Name="TxtFlashDriveTitle" Text="CURRENT DRIVE" FontSize="11" FontWeight="Bold" Foreground="{StaticResource AccentBrush}"/>
+                                <TextBlock x:Name="TxtFlashDriveSpace" HorizontalAlignment="Right" FontSize="12" Foreground="{StaticResource TextSecondary}"/>
+                            </Grid>
+                            <ProgressBar x:Name="PbFlashUsage" Height="11" Minimum="0" Maximum="100"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Grid.Row="1" Style="{StaticResource CardBorder}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Grid Margin="0,0,0,8">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="BACKUPS IN Backups\ FOLDER ON THIS DRIVE" FontSize="11" FontWeight="Bold" Foreground="{StaticResource AccentBrush}"/>
+                                    <TextBlock x:Name="TxtOldBackupWarn" Text="" FontSize="11.5" Foreground="{StaticResource WarningBrush}" Margin="12,0,0,0"/>
+                                </StackPanel>
+                                <Button Content="Refresh List" Style="{StaticResource SecondaryButton}" Padding="10,4" HorizontalAlignment="Right" Click="BtnRefreshFlashList_Click"/>
+                            </Grid>
+                            <ListBox x:Name="LstFlashBackups" Grid.Row="1" DisplayMemberPath="DisplayLine"/>
+                            <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button Content="Load into Restore" Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" Click="BtnUseFlashForRestore_Click"/>
+                                <Button Content="Verify SHA-256" Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" Click="BtnVerifyFlashBackup_Click"/>
+                                <Button Content="Open Folder" Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" Click="BtnOpenFlashFolder_Click"/>
+                                <Button Content="Open Report" Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" Click="BtnOpenFlashReport_Click"/>
+                                <Button Content="Open history.csv" Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" Click="BtnOpenHistoryCsv_Click" ToolTip="Opens the Excel-compatible migration history log (history.csv) stored on this drive."/>
+                                <Button Content="Delete from USB" Style="{StaticResource DangerButton}" Click="BtnDeleteFlashBackup_Click" ToolTip="Permanently deletes the selected backup folder from the USB drive after confirmation."/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <Border Grid.Row="2" Style="{StaticResource CardBorder}" Margin="0">
+                        <StackPanel>
+                            <TextBlock Text="VERIFIED OFFLOAD TO SERVER OR EXTERNAL HDD (DELETES USB ONLY AFTER 100% VERIFICATION)" FontSize="11" FontWeight="Bold" Foreground="{StaticResource AccentBrush}" Margin="0,0,0,6"/>
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="TxtArchiveDest" ToolTip="Example: \\server\Backups or E:\Archive"/>
+                                <Button Grid.Column="1" Content="Browse..." Style="{StaticResource SecondaryButton}" Margin="6,0,0,0" Click="BtnBrowseArchiveDest_Click"/>
+                            </Grid>
+                            <StackPanel Orientation="Horizontal">
+                                <Button x:Name="BtnMoveToArchive" Content="Move to Archive &amp; Free USB Space" Style="{StaticResource PrimaryButton}"
+                                        Margin="0,0,10,0" Click="BtnMoveToArchive_Click"/>
+                                <Button x:Name="BtnCopyToArchive" Content="Copy to Archive Only" Style="{StaticResource SecondaryButton}"
+                                        Click="BtnCopyToArchive_Click"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
+        </TabControl>
+
+        <!-- Resizable Splitter -->
+        <GridSplitter Grid.Row="2" Height="6" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                      Background="Transparent" Cursor="SizeNS"/>
+
+        <!-- ================= BOTTOM PROGRESS & LOG PANEL ================= -->
+        <Border Grid.Row="3" Style="{StaticResource CardBorder}" Margin="0" Padding="10">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- Status + Live Metrics (Elapsed, ETA, Speed, Bytes, Files) -->
+                <Grid Grid.Row="0" Margin="0,0,0,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="TxtProgressStatus" Text="Idle" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="TxtProgressMetrics" Grid.Column="1" Text="Elapsed 00:00" FontSize="12" FontFamily="Consolas" Foreground="{StaticResource TextSecondary}" Margin="12,0,0,0"/>
+                </Grid>
+
+                <!-- Progress Bar + Action Controls -->
+                <Grid Grid.Row="1" Margin="0,0,0,7">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <ProgressBar x:Name="PbMain" Height="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <CheckBox x:Name="ChkVerboseFileLog" Content="Verbose .log" FontSize="11.5" Margin="0,0,8,0"
+                                  Checked="ChkVerboseFileLog_Changed" Unchecked="ChkVerboseFileLog_Changed"
+                                  ToolTip="Records every single copied and skipped file into the text .log file on disk (never clutters the UI window)."/>
+                        <CheckBox x:Name="ChkSoundNotify" Content="Sound" FontSize="11.5" IsChecked="True" Margin="0,0,8,0"
+                                  Checked="ChkSoundNotify_Changed" Unchecked="ChkSoundNotify_Changed"
+                                  ToolTip="Plays a completion chime and flashes the taskbar icon when a long Backup, Restore or Verify job finishes."/>
+                        <CheckBox x:Name="ChkLogErrorsOnly" Content="Warnings/Errors" FontSize="11.5" Margin="0,0,8,0"
+                                  Checked="ChkLogErrorsOnly_Changed" Unchecked="ChkLogErrorsOnly_Changed"
+                                  ToolTip="Filters the on-screen log box to show only warnings and errors (full log is always saved to the .log file)."/>
+                        <Button x:Name="BtnToggleLog" Content="Hide Log" Style="{StaticResource SecondaryButton}"
+                                Padding="8,3" FontSize="11.5" Margin="0,0,6,0" Click="BtnToggleLog_Click"/>
+                        <Button Content="Copy" Style="{StaticResource SecondaryButton}"
+                                Padding="8,3" FontSize="11.5" Margin="0,0,6,0" Click="BtnCopyLog_Click"/>
+                        <Button Content="Open .log" Style="{StaticResource SecondaryButton}"
+                                Padding="8,3" FontSize="11.5" Margin="0,0,6,0" Click="BtnOpenLogFile_Click"/>
+                        <Button Content="Clear" Style="{StaticResource SecondaryButton}"
+                                Padding="8,3" FontSize="11.5" Margin="0,0,6,0" Click="BtnClearLog_Click"/>
+                        <Button x:Name="BtnCancelOp" Content="Cancel" Style="{StaticResource DangerButton}"
+                                Padding="12,3" FontSize="12" IsEnabled="False" Click="BtnCancelOp_Click"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Live Session Log Box -->
+                <TextBox x:Name="TxtLog" Grid.Row="2" IsReadOnly="True" TextWrapping="NoWrap"
+                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                         FontFamily="Consolas" FontSize="11.5" VerticalContentAlignment="Top"
+                         Background="#0B0E13" BorderThickness="1"/>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

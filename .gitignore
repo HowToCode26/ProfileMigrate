@@ -1,0 +1,11 @@
+bin/
+obj/
+Dist/
+.vs/
+*.user
+*.pdb
+Backups/
+Installers/
+Logs/
+settings.json
+apps.json
